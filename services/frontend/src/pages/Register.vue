@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { toTypedSchema } from '@vee-validate/zod'
-import { useForm, Field as VeeField } from 'vee-validate'
-import { z } from 'zod'
-
-import { Button } from '@/components/ui/button'
+import {toTypedSchema} from '@vee-validate/zod'
+import {useForm, Field as VeeField} from 'vee-validate'
+import {z} from 'zod'
+import {auth} from '@/api/auth'
+import type { SignUpPayload } from '@/api/auth'
+import {Button} from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -18,34 +19,17 @@ import {
   FieldError,
   FieldLabel,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import {Input} from '@/components/ui/input'
+import {ref} from 'vue'
+import {useRouter} from 'vue-router'
+import Cookies from "js-cookie";
 
-// Zod schema
 const formSchema = toTypedSchema(
   z.object({
-    email: z
-      .string()
-      .email('Введите корректный email'),
-
-    lastName: z
-      .string()
-      .min(2, 'Фамилия должна быть минимум 2 символа'),
-
-    firstName: z
-      .string()
-      .min(2, 'Имя должно быть минимум 2 символа'),
-
-    middleName: z
-      .string()
-      .optional(),
-
-    phoneNumber: z
-      .string()
-      .regex(
-        /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/,
-        'Введите корректный номер телефона'
-      ),
-
+    email: z.string().email('Введите корректный email'),
+    lastName: z.string().min(2, 'Фамилия должна быть минимум 2 символа'),
+    firstName: z.string().min(2, 'Имя должно быть минимум 2 символа'),
+    middleName: z.string().min(2, 'Отчество должно быть минимум 2 символа'),
     password: z
       .string()
       .min(6, 'Пароль должен быть минимум 6 символов')
@@ -54,27 +38,42 @@ const formSchema = toTypedSchema(
   })
 )
 
-const { handleSubmit, isSubmitting } = useForm({
+const router = useRouter()
+const formError = ref<string | null>(null)
+
+const {handleSubmit, isSubmitting} = useForm({
   validationSchema: formSchema,
   initialValues: {
     email: '',
     lastName: '',
     firstName: '',
     middleName: '',
-    phoneNumber: '',
     password: '',
   },
 })
 
-const onSubmit = handleSubmit((values) => {
-  const fullName = `${values.lastName} ${values.firstName}${
-    values.middleName ? ' ' + values.middleName : ''
-  }`
+const onSubmit = handleSubmit(async (values) => {
+  formError.value = null
 
-  console.log('Форма отправлена:', values)
-  console.log('ФИО:', fullName)
+  const payload: SignUpPayload = {
+    email: values.email,
+    password: values.password,
+    firstName: values.firstName,
+    lastName: values.lastName,
+    middleName: values.middleName,
+  }
 
-  alert('Регистрация успешна!')
+  try {
+    const {token} = await auth.signUp(payload)
+
+    Cookies.set('token', token)
+
+    alert('Регистрация успешна!')
+  } catch (error: any) {
+    console.error('Ошибка регистрации:', error)
+    formError.value =
+      error.response?.data?.message || 'Произошла ошибка при регистрации'
+  }
 })
 </script>
 <template>
@@ -101,11 +100,10 @@ const onSubmit = handleSubmit((values) => {
                 placeholder="your@email.com"
                 :aria-invalid="!!errors.length"
               />
-              <FieldError v-if="errors.length" :errors="errors" />
+              <FieldError v-if="errors.length" :errors="errors"/>
             </Field>
           </VeeField>
 
-          <!-- ФИО -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <VeeField name="lastName" v-slot="{ field, errors }">
               <Field :data-invalid="!!errors.length">
@@ -115,7 +113,7 @@ const onSubmit = handleSubmit((values) => {
                   placeholder="Иванов"
                   :aria-invalid="!!errors.length"
                 />
-                <FieldError v-if="errors.length" :errors="errors" />
+                <FieldError v-if="errors.length" :errors="errors"/>
               </Field>
             </VeeField>
 
@@ -127,7 +125,7 @@ const onSubmit = handleSubmit((values) => {
                   placeholder="Иван"
                   :aria-invalid="!!errors.length"
                 />
-                <FieldError v-if="errors.length" :errors="errors" />
+                <FieldError v-if="errors.length" :errors="errors"/>
               </Field>
             </VeeField>
 
@@ -135,35 +133,16 @@ const onSubmit = handleSubmit((values) => {
               <Field :data-invalid="!!errors.length">
                 <FieldLabel>
                   Отчество
-                  <span class="text-xs text-muted-foreground ml-1">
-                    (необязательно)
-                  </span>
                 </FieldLabel>
                 <Input
                   v-bind="field"
                   placeholder="Иванович"
                   :aria-invalid="!!errors.length"
                 />
-                <FieldError v-if="errors.length" :errors="errors" />
+                <FieldError v-if="errors.length" :errors="errors"/>
               </Field>
             </VeeField>
           </div>
-
-          <!-- Телефон -->
-          <VeeField name="phoneNumber" v-slot="{ field, errors }">
-            <Field :data-invalid="!!errors.length">
-              <FieldLabel>Номер телефона</FieldLabel>
-              <Input
-                v-bind="field"
-                placeholder="+7 (999) 999-99-99"
-                :aria-invalid="!!errors.length"
-              />
-              <FieldDescription>
-                Используется для входа и восстановления доступа
-              </FieldDescription>
-              <FieldError v-if="errors.length" :errors="errors" />
-            </Field>
-          </VeeField>
 
           <!-- Пароль -->
           <VeeField name="password" v-slot="{ field, errors }">
@@ -178,7 +157,7 @@ const onSubmit = handleSubmit((values) => {
               <FieldDescription class="text-xs">
                 Минимум 6 символов, заглавная буква и цифра
               </FieldDescription>
-              <FieldError v-if="errors.length" :errors="errors" />
+              <FieldError v-if="errors.length" :errors="errors"/>
             </Field>
           </VeeField>
         </form>

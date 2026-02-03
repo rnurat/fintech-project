@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
-import AuthLayout from '@/layouts/AuthLayout.vue'
+import {RouterView} from 'vue-router'
 </script>
 
 <template>
-  <AuthLayout>
-    <RouterView />
-  </AuthLayout>
+  <RouterView/>
 </template>
