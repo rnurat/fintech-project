@@ -1,0 +1,28 @@
+include:
+  - docker-compose.backend.yml
+  - docker-composer.frontend.yml
+
+services:
+  caddy:
+    image: lucaslorentz/caddy-docker-proxy:ci-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "2019:2019"
+    environment:
+      - CADDY_INGRESS_NETWORKS=gateway
+    networks:
+      - gateway
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - caddy.data:/data
+      - ./services/backend:/var/www
+    restart: unless-stopped
+
+networks:
+  gateway:
+    external: true
+
+volumes:
+  caddy.data:
+  caddy.config:

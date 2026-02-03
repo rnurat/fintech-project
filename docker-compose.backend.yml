@@ -1,0 +1,70 @@
+services:
+  backend_app:
+    build:
+      args:
+        DOCKER_HOST_USER: ${DOCKER_HOST_USER}
+        DOCKER_HOST_UID: ${DOCKER_HOST_UID}
+        DOCKER_HOST_GROUP: ${DOCKER_HOST_GROUP}
+        DOCKER_HOST_GID: ${DOCKER_HOST_GID}
+      context: ./services/backend
+    restart: unless-stopped
+    working_dir: /var/www/
+    user: ${DOCKER_HOST_USER}
+    volumes:
+      - ./services/backend:/var/www
+    networks:
+      - gateway
+    environment:
+      TZ: "Europe/Moscow"
+    labels:
+      caddy: ${DOCKER_DOMAIN_BACKEND}
+      caddy.log.output: "stdout"
+      caddy.log.format: "console"
+      caddy.encode: "zstd gzip"
+      caddy.root: "* /var/www/public"
+      caddy.file_server:
+      caddy.@storage_headers.path: "/storage/*"
+      caddy.header_0: '@storage_headers Access-Control-Allow-Origin "*"'
+      caddy.header_1: '@storage_headers Access-Control-Allow-Headers "*"'
+      caddy.header_2: '@storage_headers Access-Control-Allow-Methods "OPTIONS,HEAD,GET,POST,PUT,PATCH,DELETE"'
+      caddy.@robots.path: "/robots.txt"
+      caddy.respond_0: "@robots \"User-agent: *\nDisallow: /\n\""
+      caddy.php_fastcgi: "{{upstreams 9000}}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: [ "CMD", "php", "artisan", "health-check:status" ]
+      interval: 10s
+      timeout: 60s
+      retries: 30
+    command:
+      - /bin/sh
+      - -c
+      - |
+        composer install
+        composer du
+        php artisan storage:link || echo ok
+        php artisan migrate:fresh --force
+
+        exec "php-fpm"
+
+  backend_db:
+    image: postgres:16.11
+    environment:
+      POSTGRES_USER: ${DOCKER_PQL_DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DOCKER_PQL_ROOT_PASSWORD:?}
+      POSTGRES_DB: ${DOCKER_PQL_DATABASE:?}
+    ports:
+      - "127.0.0.1:${DOCKER_PORT_DB:?}:5432"
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-U", "${DOCKER_PQL_DB_USERNAME:?}" ]
+      interval: 10s
+      timeout: 30s
+      retries: 30
+    networks:
+      - gateway
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  db_data:

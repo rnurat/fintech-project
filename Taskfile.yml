@@ -1,0 +1,43 @@
+#$schema: https://taskfile.dev/schema.json
+version: '3.17'
+
+env:
+  DOCKER_HOST_USER: app
+  DOCKER_HOST_GROUP: app
+  DOCKER_HOST_UID:
+    sh: id -u
+  DOCKER_HOST_GID:
+    sh: id -g
+
+dotenv: [
+  '.env',
+]
+
+tasks:
+  c:
+    desc: docker compose и аргументы. Рабочий пример [task c -- up -d]. -- обязательно.
+    cmd: docker compose {{.CLI_ARGS}}
+
+  bash:
+    desc: Войти в терминал app.
+    cmd: task c -- exec app bash
+
+  docker:configure:
+    cmds:
+      - docker network create gateway || echo ok
+
+  up:
+    desc: Тулчейн полного поднятия окружения. Вкратце, создание сети, пребилд некоторых образов и docker compose up -d.
+    cmds:
+      - task down
+
+      - task docker:configure
+      - task c -- up -d --build --remove-orphans
+
+      - docker image prune --force
+      - docker container prune --force
+
+  down:
+    desc: Удалить все контейнеры во всех окружениях
+    cmds:
+      - task c -- down
