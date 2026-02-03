@@ -17,7 +17,7 @@ services:
     environment:
       TZ: "Europe/Moscow"
     labels:
-      caddy: ${DOCKER_DOMAIN_BACKEND}
+      caddy: ${DOCKER_DOMAIN_BACKEND:?}
       caddy.log.output: "stdout"
       caddy.log.format: "console"
       caddy.encode: "zstd gzip"
@@ -32,11 +32,9 @@ services:
       caddy.php_fastcgi: "{{upstreams 9000}}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    healthcheck:
-      test: [ "CMD", "php", "artisan", "health-check:status" ]
-      interval: 10s
-      timeout: 60s
-      retries: 30
+    depends_on:
+      backend_db:
+        condition: service_healthy
     command:
       - /bin/sh
       - -c
@@ -55,7 +53,7 @@ services:
       POSTGRES_PASSWORD: ${DOCKER_PQL_ROOT_PASSWORD:?}
       POSTGRES_DB: ${DOCKER_PQL_DATABASE:?}
     ports:
-      - "127.0.0.1:${DOCKER_PORT_DB:?}:5432"
+      - 127.0.0.1:${DOCKER_PORT_DB:?}:5432
     healthcheck:
       test: [ "CMD", "pg_isready", "-U", "${DOCKER_PQL_DB_USERNAME:?}" ]
       interval: 10s
